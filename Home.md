@@ -42,22 +42,22 @@ nagios ALL=(root) NOPASSWD: /usr/lib64/nagios/plugins/check_log_ng.py
 
 **一つのログファイルをチェックする場合:**
 ```
-# check_log_ng.py -l '/var/log/messages' -S /var/spool/check_log_ng -p 'ERROR' --cache
+# check_log_ng.py -l '/var/log/messages' -S /var/spool/check_log_ng -p 'ERROR'
 ```
 
 **ログローテーションしたファイル(messages.Nの形式)を含めてチェックする場合:**
 ```
-# check_log_ng.py -l '/var/log/messages*' -S /var/spool/check_log_ng -p 'ERROR' -I -R --cache
+# check_log_ng.py -l '/var/log/messages*' -S /var/spool/check_log_ng -p 'ERROR' -I -R
 ```
 
 **ログローテーションしたファイル(messages-YYYYMMDDの形式)を含めてチェックする場合:**
 ```
-# check_log_ng.py -l '/var/log/messages*' -S /var/spool/check_log_ng -p 'ERROR' -I -R --cache
+# check_log_ng.py -l '/var/log/messages*' -S /var/spool/check_log_ng -p 'ERROR' -I -R
 ```
 
 **`2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ `のような複数行のログをチェックする場合**
 ```
-# check_log_ng.py -l '/var/log/application.log' -S /var/spool/check_log_ng -F '^(%Y/%m/%d\s%T,\d+ \S+ \S+) (.*)$' -p 'ERROR' -I -R -M --cache
+# check_log_ng.py -l '/var/log/application.log' -S /var/spool/check_log_ng -F '^(%Y/%m/%d\s%T,\d+ \S+ \S+) (.*)$' -p 'ERROR' -I -R -M
 ```
 
 
@@ -265,12 +265,7 @@ inode ベースでシークファイルを管理すると、ログローテー�
 [seek ファイルの mtime] < [現在時刻] - [--expiration オプションの値]
 ```
 
-### キャッシュ
-
-#### 結果のキャッシュ (--cache)
-
-
-#### キャッシュの有効期間 (--cachetime)
+### キャッシュの有効期間 (--cachetime)
 
 
 ### ロックタイムアウト (--lock-timeout)
@@ -368,10 +363,9 @@ optional arguments:
                         Remove expired seek files. See also --expiration.
   -M, --multiline       Consider multiple lines with same key as one log
                         output. See also --format.
-  --cache               Cache the result for the period specified by the
-                        option --cachetime.
   --cachetime <seconds>
-                        The period to cache the result. (default: 60)
+                        The period to cache the result. If you want to disable
+                        this cache feature, set '0'. (default: 60)
   --lock-timeout <seconds>
                         If another proccess is running, wait for the period of
                         this lock timeout. (default: 3)
@@ -379,7 +373,7 @@ optional arguments:
 
 ## 修正履歴
 
-* 2018-01-31 2.0.0 Add --cache, --cachetime, --lock-timeout, --encoding
+* 2018-01-31 2.0.0 Add --cachetime, --lock-timeout, --encoding
 * 2015-01-14 1.0.8 Refactor for PEP8, pyflake8.
 * 2014-06-18 1.0.7 Fix bugs.
 * 2014-03-31 1.0.6 Add --critical-negpattern options.
