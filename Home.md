@@ -1,3 +1,5 @@
+正規表現によるログファイル検索Nagiosプラグイン
+
 ## 特徴
 
 * 検知文字列のパターンを正規表現で指定できます。
@@ -8,94 +10,153 @@
 * ログファイルの文字エンコーディングを指定できます。
 * 検知結果をキャッシュすることができます。複数の監視サーバーから監視を行う場合や監視サーバーが再試行を行う場合に役に立ちます。
 
-## インストール
+元々は、このスクリプトは [`check_log3.pl`](https://exchange.nagios.org/directory/Plugins/Log-Files/check_log3-2Epl/details) に触発されていました。現在は、異なるオプションを持っています。
 
-ここでは、Nagios プラグインとして `check_log_ng` をインストールする手順を説明します。
-まず、 `check_log_ng.py` を Nagios のプラグインディレクトリにコピーし、実行権限を付与します。
+## 利用例
+
+### パターン
+
+文字列を検知したい場合は、`-p <pattern>` あるいは `-P <filename>` オプションを追加します。
+
+~~~sh
+check_log_ng.py -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+あるいは
+
+~~~sh
+check_log_ng.py -P /path/to/pattern.txt -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+~~~sh
+$ cat /path/to/pattern.txt
+ERROR
+FATAL
+~~~
+
+### 除外パターン
+
+検知したくない文字列を指定する場合は、`-n <pattern>` あるいは `-N <filename>` を指定します。
+If you have character strings not to detect, you can add `-n <pattern>` or `-N <filename>` option.
+
+~~~sh
+check_log_ng.py -p 'ERROR' -n 'no problem' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+あるいは
+
+~~~sh
+check_log_ng.py -P /path/to/pattern.txt -N /path/to/negpattern.txt -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+~~~sh
+$ cat /path/to/negpattern.txt
+no problem
+information
+~~~
+
+### 大文字小文字の区別なし
+
+大文字小文字を区別しない場合は、 `-i` オプションを追加します。
+
+~~~sh
+check_log_ng.py -i -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+### 複数行
+
+次のように同時に複数行を出力するときには、`-F <format>` と `-M` オプションを追加します。
 
 ```
-$ sudo cp check_log_ng.py /usr/lib64/nagios/plugins/
-$ sudo chmod 755 /usr/lib64/nagios/plugins/check_log_ng.py
+2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Called URI is: https://www.example.com/submit
+2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Response code is: 500
 ```
 
-予め、状態ファイル用（シークファイル、キャッシュファイル等）のディレクトリを作成し、 NRPE の実行権限で書き込みできるようにします。
+~~~sh
+check_log_ng.py -F '^(%Y/%m/%d\s%T,\d+ \S+ \S+) (.*)$' -M -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/application.log'
+~~~
+
+これは、次のようなメッセージとして扱われます。
 
 ```
-$ sudo mkdir /var/spool/check_log_ng
-$ chown nrpe:nrpe /var/spool/check_log_ng
+2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Called URI is: https://www.example.com/submit ~ *** Response code is: 500
 ```
 
-`check_log_ng.py` を実行するときには実行権限に注意してください。
-状態ファイルの所有者が実行した権限のものになるため、NRPE 経由で実行するときに状態ファイルを更新できなくなる恐れがあります。
-ログの参照に root 権限が必要な場合には、sudo経由で `check_log_ng.py` を実行するようにNRPEの設定を行ってください。
-また、`/etc/sudoers` に次のような記述を追加してください。
+### 複数の監視項目
 
-```
-Defaults:nrpe !requiretty
-nagios ALL=(root) NOPASSWD: /usr/lib64/nagios/plugins/check_log_ng.py
-```
+複数の監視項目がある場合は、シークファイルなどのファイル名の衝突を防ぐために '-T <tag>' オプションを追加します。
 
-以上でインストール完了です。
+~~~sh
+check_log_ng.py -T 'log_error' -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
 
+~~~sh
+check_log_ng.py -T 'log_block' -p 'BLOCK' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
 
-## 実行例
+### 監視間隔
 
-**一つのログファイルをチェックする場合:**
-```
-# check_log_ng.py -l '/var/log/messages' -S /var/spool/check_log_ng -p 'ERROR'
-```
+監視間隔が180秒の場合は、監視間隔内は結果をキャッシュするように `--cachetime=180` オプションを追加します。
+これは複数の監視サーバーがある場合に役に立ちます。
 
-**ログローテーションしたファイル(messages.Nの形式)を含めてチェックする場合:**
-```
-# check_log_ng.py -l '/var/log/messages*' -S /var/spool/check_log_ng -p 'ERROR' -I -R
-```
+~~~sh
+check_log_ng.py --cachetime=180 -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
 
-**ログローテーションしたファイル(messages-YYYYMMDDの形式)を含めてチェックする場合:**
-```
-# check_log_ng.py -l '/var/log/messages*' -S /var/spool/check_log_ng -p 'ERROR' -I -R
-```
+### 複数のログファイル
 
-**`2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ `のような複数行のログをチェックする場合**
-```
-# check_log_ng.py -l '/var/log/application.log' -S /var/spool/check_log_ng -F '^(%Y/%m/%d\s%T,\d+ \S+ \S+) (.*)$' -p 'ERROR' -I -R -M
-```
+'message.N' や 'message-YYYYMMDD' のようなファイル名のログローテートされたログファイルをチェックする場合は、inode情報を追跡する `-I -R` オプションを追加できます。
 
+~~~sh
+check_log_ng.py -I -R -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages*'
+~~~
+
+ログローテーションの期間が1週間を超える場合は、 `-E <seconds>` オプションを追加できます。
+この値はログローテーションの期間より長くする必要があります。
+1ヶ月の場合は、32日間を意味する `-E 2764800` を追加できます。
+
+~~~sh
+check_log_ng.py -I -R -E 2764800 -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages*'
+~~~
 
 ## オプションの解説
 
 ### 状態ファイル用ディレクトリの指定（-S, --state-directory）
 
 `-S` オプションで状態ファイル（シークファイル、キャッシュファイル、ロックファイル）を格納するディレクトリを指定します。
-シークファイルのファイル名はログファイルのファイル名から自動生成されます。
 
-自動生成されるシークファイルのファイル名は、ログファイルの絶対パスのファイル名から英数字と `-` 以外の文字を `_` に置換したものに拡張子
- `.seek` を付けたものになります。
-例えば、ログファイルのファイル名が `/var/log/messages` の場合はシークファイルのファイル名は `_var_log_messages.seek` になります。
+~~~sh
+-S /var/spool/check_log_ng
+~~~
 
 ### ログファイルの指定（-l, --logfile）
 
 `-l` オプションでログファイルを指定します。
 ログファイルのファイル名のパターンは絶対パスで指定してください。
-また、ファイルの絶対パス名には **空白文字を含めることができません** 。
-```
+また、ファイルの絶対パス名には空白文字を含めることができません。
+
+~~~sh
 -l '/var/log/messages'
-```
+~~~
 
 #### 複数ログファイルの指定
 
-ファイル名のパターンとしてメタキャラクタの `*` と `?` に対応しています。次の例のように記述できます。メタキャラクタを指定するときには引用符で囲ってください。
-```
+ファイル名のパターンとしてメタキャラクタの `*` と `?` に対応しています。次の例のように記述できます。
+メタキャラクタを指定するときには引用符で囲ってください。
+
+~~~sh
 -l '/var/log/messages*'
-```
-ただし、ログファイルのファイル名のパターンには **メタキャラクタの `[]` と `{}` は利用できません** 。使用するとシークファイルのパージ機能が正常に動作しなくなります。
+~~~
+
+ただし、ログファイルのファイル名のパターンにはメタキャラクタの `[]` と `{}` は利用できません。使用するとシークファイルのパージ機能が正常に動作しなくなります。
 
 ファイル名は引用符で囲ってスペース区切りでも記述できます。次の例のように記述できます。
-```
--l '/var/log/messages /var/log/maillog'
-```
+
+~~~sh
+-l '/var/log/messages /var/log/messages.????????'
+~~~
 
 パターンに一致するファイルがたくさんある場合でも、ログファイルのタイムスタンプのチェックも行っているため、`-t` オプションで指定した時間以降に更新の無いログファイルのチェックを行わずに済みます。 `-t` オプションの値はデフォルトは86400秒（1日）です。
-
 
 ### ログフォーマットの指定（-F, --format）と複数行対応（-M, --multiline）
 
@@ -140,33 +201,38 @@ syslog 以外の複数行出力のあるログファイルの場合について�
 %F  %Y-%m-%d
 %T  %H:%M:%S
 ```
+
 実行時に内部的に正規表現に展開されます。
 
 #### フォーマットの指定例
 
 **Apacheのエラーログの例:**
+
 ```
 [Thu Dec 05 15:03:20 2013] [error] [client ::1] Directory index forbidden by Options directive: /var/www/html/
 ```
 
 **オプションの指定:**
-```
---format='^(\[%a %b %d %T %Y\] \[\S+\]) (.*)'
-```
+
+~~~sh
+-F '^(\[%a %b %d %T %Y\] \[\S+\]) (.*)'
+~~~
 
 **アプリケーションログの例:**
+
 ```
 2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Called URI is: https://www.example.com/submit
 2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Response code is: 500
 ```
 
 **オプションの指定:**
-```
+
+~~~sh
 --format='^(%Y/%m/%d %T,\d+ \S+ \S+) (.*)'
-```
+~~~
+
 ※ NRPEの設定ファイル上で `$` を用いるとエラーが発生しますので注意しましょう。
 なお、ログフォーマットのパターンに一致しない行は前の行に対する継続行と見なされ、前の行に結合されます。
-
 
 ### 監視パターンの指定
 
@@ -180,7 +246,6 @@ syslog 以外の複数行出力のあるログファイルの場合について�
 
 WARNING ではなく CRITICAL と判定させたい場合は、`-p`, `-P` オプションの代わりに `--critical-pattern` , `--critical-patternfile` オプションを用いて監視パターンを指定します。
 
-
 #### 除外パターンの指定（-n, --negpattern, -N, --negpatternfile）
 
 検知を除外する文字列のパターン（ネガティブパターン）があるときには、 `-n` オプションに正規表現で指定します。
@@ -193,20 +258,22 @@ WARNING ではなく CRITICAL と判定させたい場合は、`-p`, `-P` オプ
 
 除外パターンを指定するケースについて説明します。
 例えば、次のようなログ出力があるとします。
+
 ```
 2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Called URI is: https://www.example.com/submit ~ *** Response code is: 400 ~ *** Reason: expired
 ```
+
 ここで、エラーの理由が"expired"の場合には検知を除外したいとします。
 この場合は監視パターンに"ERROR"を指定して、除外パターンとして"Reason: expired"を指定すればよいでしょう。
 
 #### より強力な除外パターンの指定（--critical-negpattern, --critical-negpatternfile）
 
 `-n` または `-N` では、 `--critical-pattern` または `--critical-patternfile` で指定された監視パターンが存在する場合には、無視をせずアラートを発報します。
+
 `--critical-negpattern` または `--critical-negpatternfile` によって除外パターンを指定した場合、
 監視パターンにマッチするメッセージが出力されている場合でも、
 同時に除外パターンにマッチするメッセージが出力されている場合には、それらを無視してアラートは発報しません。
 重篤な監視パターンについても無視します。
-
 
 ### 大文字小文字を区別しない（-i, --case-insensitive）
 
@@ -226,17 +293,9 @@ WARNING ではなく CRITICAL と判定させたい場合は、`-p`, `-P` オプ
 
 ### スキャン期間の指定（-t, --scantime）
 
-以下のように複数のログファイルを指定する場合、マッチするすべてのログファイルを毎回検索する必要はありません。更新のないログファイルは検索する必要がないからです。
-```
--l '/var/log/messages*'
-```
+複数のログファイルを指定する場合、マッチするすべてのログファイルを毎回検索する必要はありません。更新のないログファイルは検索する必要がないからです。
 
-`-t` オプションを用いることで、しばらく更新されていないログは検索対象外となります。
-具体的には、ログファイルの mtime が次の条件を満たす場合に対象外となります。オプション引数は秒単位で指定します。デフォルト値は 86400 秒（1日）です。
-
-```
-[ログファイルの mtime] < [現在時刻] - [-t に渡された値]
-```
+`-t <seconds>` オプションを用いることで、指定した期間内に更新がないファイルは検索対象外となります。
 
 ### シークファイルの管理
 
@@ -244,6 +303,7 @@ WARNING ではなく CRITICAL と判定させたい場合は、`-p`, `-P` オプ
 
 `-I` オプションを指定することで、シークファイルのファイル名に inode の情報を埋め込みます。
 これにより、シークファイルは inode ベースで管理されます。
+
 inode ベースでシークファイルを管理すると、ログローテート後に、他のログファイルで用いていたシークファイルが使いまわされるという問題を回避することができます。
 そのため、複数ファイル指定する場合はこのオプションの指定を強く推奨します。
 
@@ -251,17 +311,13 @@ inode ベースでシークファイルを管理すると、ログローテー�
 
 シークファイルの保存期間を秒単位で指定します。デフォルトは 691200 秒（8日）です。
 この値は、ログローテーション期間より大きい値を指定してください。
+
 なお、後述する `-R` オプションを指定していない場合、シークファイルは削除されません。
 
 #### 期限切れのシークファイルの削除（-R, --remove-seekfile）
 
 `-R`　を指定することで、期限切れのシークファイルを削除します。
 期限の指定は、`-E` オプションで指定します。
-シークファイルの mtime が次の条件を満たす場合にシークファイルを削除します。
-
-```
-[seek ファイルの mtime] < [現在時刻] - [--expiration オプションの値]
-```
 
 ### キャッシュの有効期間 (--cachetime)
 
@@ -275,14 +331,70 @@ inode ベースでシークファイルを管理すると、ログローテー�
 同時にこのプラグインが動作した場合にロック待ちを行う時間を指定します。
 タイムアウトした場合はUNKNOWNステータスが返ります。
 
+
+## 動作要件
+
+- Python 2.6, 2.7, 3.5 or 3.6.
+- Python 2.6では argparse モジュールが必要です。
+
+## インストール
+
+`check_log_ng` のgitリポジトリから取得します。
+
+~~~sh
+$ git clone git@github.com:heartbeatsjp/check_log_ng.git
+$ cd check_log_ng
+~~~
+
+実行権限を付与します。
+
+~~~sh
+$ chmod 755 check_log_ng.py
+~~~
+
+このプラグインをnagiosプラグインのディレクトリにコピーします。
+
+~~~sh
+$ sudo cp check_log_ng.py /usr/lib64/nagios/plugins/
+~~~
+
+キャッシュファイル、ロックファイル、シークファイルを格納するディレクトリを作成します。
+
+~~~sh
+$ sudo mkdir /var/spool/check_log_ng
+~~~
+
+このディレクトリのオーナーをnrpeの実行ユーザーに変更します。
+
+~~~sh
+$ sudo chown nrpe: /var/spool/check_log_ng
+~~~
+
+ログファイルの読み取りにroot権限が必要な場合は、sudoersファイルに次の行を追加します。
+
+```
+Defaults:nrpe !requiretty
+nagios ALL=(root) NOPASSWD: /usr/lib64/nagios/plugins/check_log_ng.py
+```
+
+Python 2.6で動かす場合は、argparseモジュールをインストールします。
+
+RHEL6/CentOS6を使っている場合は、次のようにします。
+
+~~~sh
+$ sudo yum install python-argparse
+~~~
+
+以上でインストール完了です。
+
 ## その他
 
 デバッグする場合は``-O``オプションをpythonのオプションとして指定してください。
 また、``-h``または``--help``を指定することで以下のようにオプション一覧が出力されます。
 
 ```
-$ ./check_log_ng.py -h
-usage: check_log_ng.py [options] [-p <pattern>|-P <filename>] -l <filename> -S <directory>
+$ check_log_ng.py -h
+usage: check_log_ng.py [options] [-p <pattern>|-P <filename>] -S <directory> -l <filename>
 
 A log file regular expression-based parser plugin for Nagios.
 
@@ -290,54 +402,56 @@ optional arguments:
   -h, --help            show this help message and exit
   --version             show program's version number and exit
   -l <filename>, --logfile <filename>
-                        The pattern of log files to be scanned. The
-                        metacharacter * and ? are allowed. If you want to set
-                        multiple patterns, set a space between patterns.
+                        The file names of log files to be scanned. The
+                        metacharacters * and ? are available. To set multiple
+                        files, set a space between file names. See also
+                        --scantime.
   -F <format>, --format <format>
-                        The regular expression of format of log to parse.
-                        Required two group, format of '^(TIMESTAMP and
-                        TAG)(.*)$'. Also, may use %%, %Y, %y, %a, %b, %m, %d,
-                        %e, %H, %M, %S, %F and %T of strftime(3). (default:
-                        the regular expression for syslog.
+                        Regular expression for log format. It requires two
+                        groups in format of '^(TIMESTAMP and TAG)(.*)$'. Also,
+                        it may use %%, %Y, %y, %a, %b, %m, %d, %e, %H, %M, %S,
+                        %F and %T of strftime(3). (default: regular expression
+                        for syslog.
   -s <filename>, --seekfile <filename>
-                        Deprecated. Use -S option. The file to store the seek
-                        position of the last scan. If check multiple log
-                        files, ignore this option.
+                        Deprecated. Use -S option instead. The file name of
+                        the file to store the seek position of the last scan.
   -S <directory>, --state-directory <directory>, --seekfile-directory <directory>
-                        The directory that store seek files, cache file and
-                        lock file. If check multiple log files, require this
-                        option. '--seekfile-directory' is for backwards
+                        The directory to store seek files, cache file and lock
+                        file. '--seekfile-directory' is for backwards
                         compatibility.
   -T <tag>, --tag <tag>, --seekfile-tag <tag>
                         Add a tag in the file names of state files, to prevent
                         names collisions. Useful to avoid maintaining many
-                        '-S' temporary directories when you check the same
-                        files several times with different args. '--seekfile-
-                        tag' is for backwards compatibility.
-  -I, --trace-inode     Trace the inode of log files. If set, use inode
-                        information as a seek file.
+                        '-S' directories when you check the same files several
+                        times with different args. '--seekfile-tag' is for
+                        backwards compatibility.
+  -I, --trace-inode     If set, trace the inode of the log file. After log
+                        rotatation, you can trace the log file.
   -p <pattern>, --pattern <pattern>
                         The regular expression to scan for in the log file.
   -P <filename>, --patternfile <filename>
-                        File containing regular expressions, one per line.
+                        The file name of the file containing regular
+                        expressions, one per line.
   --critical-pattern <pattern>
-                        The regular expression to scan for in the log file. In
-                        spite of --critical option, return CRITICAL.
+                        The regular expression to scan for in the log file. If
+                        found, return CRITICAL.
   --critical-patternfile <filename>
-                        File containing regular expressions, one per line. In
-                        spite of --critical option, return CRITICAL.
+                        The file name of the file containing regular
+                        expressions, one per line. If found, return CRITICAL.
   -n <pattern>, --negpattern <pattern>
-                        The regular expression to skip except as critical
-                        pattern in the log file.
+                        The regular expression which all will be skipped
+                        except as critical pattern in the log file.
   -N <filename>, -f <filename>, --negpatternfile <filename>
-                        Specify a file with regular expressions which all will
-                        be skipped except as critical pattern, one per line.
-                        '-f' is for backwards compatibility.
+                        The file name of the file containing regular
+                        expressions which all will be skipped except as
+                        critical pattern, one per line. '-f' is for backwards
+                        compatibility.
   --critical-negpattern <pattern>
-                        The regular expression to skip in the log file.
+                        The regular expression which all will be skipped in
+                        the log file.
   --critical-negpatternfile <filename>
-                        Specifiy a file with regular expressions which all
-                        will be skipped, one per line.
+                        The file name of the file containing regular
+                        expressions which all will be skipped, one per line.
   -i, --case-insensitive
                         Do a case insensitive scan.
   --encoding <encoding>
@@ -350,27 +464,23 @@ optional arguments:
                         Return CRITICAL if at least this many matches found.
                         i.e. don't return critical alerts unless specified
                         explicitly. (default: 0)
-  -d, --nodiff-warn     Return WARNING if the log file was not written to
-                        since the last scan. (not implemented)
-  -D, --nodiff-crit     Return CRITICAL if the log was not written to since
-                        the last scan. (not impremented)
   -t <seconds>, --scantime <seconds>
                         The range of time to scan. The log files older than
                         this time are not scanned. (default: 86400)
   -E <seconds>, --expiration <seconds>
-                        The expiration of seek files. This value must be
-                        greater than period of log rotation when use with -R
-                        option. (default: 691200)
+                        The expiration of seek files. This must be longer than
+                        the log rotation period. The expired seek files are
+                        deleted with -R option. (default: 691200)
   -R, --remove-seekfile
                         Remove expired seek files. See also --expiration.
-  -M, --multiline       Consider multiple lines with same key as one log
-                        output. See also --format.
+  -M, --multiline       Treat multiple lines outputed at once as one message.
+                        See also --format.
   --cachetime <seconds>
-                        The period to cache the result. If you want to disable
-                        this cache feature, set '0'. (default: 60)
+                        The period to cache the result. To disable this cache
+                        feature, set '0'. (default: 60)
   --lock-timeout <seconds>
-                        If another proccess is running, wait for the period of
-                        this lock timeout. (default: 3)
+                        The period to wait for if another process is running.
+                        If timeout occurs, UNKNOWN is returned. (default: 3)
 ```
 
 ## 修正履歴
