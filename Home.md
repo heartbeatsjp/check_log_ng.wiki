@@ -546,6 +546,7 @@ optional arguments:
 
 ## 修正履歴
 
+* 2018-07-12 2.0.8 Add --output-header, --quiet, --dry-run
 * 2018-01-31 2.0.0 Add --cachetime, --lock-timeout, --encoding
 * 2015-01-14 1.0.8 Refactor for PEP8, pyflake8.
 * 2014-06-18 1.0.7 Fix bugs.
