@@ -65,7 +65,8 @@ check_log_ng.py -i -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
 
 ### 複数行
 
-次のように同時に複数行を出力するときには、`-F <format>` と `-M` オプションを追加します。
+次のように同時に複数行を出力するときには、 `-M` オプションを追加します。
+ログフォーマットがsyslogの形式でない場合は、 `-F/--format` オプションで形式を指定してください。
 
 ```
 2013/12/05 09:36:51,024 jobs-thread-5 ERROR ~ *** Called URI is: https://www.example.com/submit
@@ -84,7 +85,7 @@ check_log_ng.py -F '^(%Y/%m/%d\s%T,\d+ \S+ \S+) (.*)$' -M -p 'ERROR' -S /var/spo
 
 ### 複数の監視項目
 
-複数の監視項目がある場合は、シークファイルなどのファイル名の衝突を防ぐために '-T <tag>' オプションを追加します。
+複数の監視項目がある場合は、シークファイルなどのファイル名の衝突を防ぐために `-T <tag>` オプションを追加します。
 
 ~~~sh
 check_log_ng.py -T 'log_error' -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
@@ -117,6 +118,56 @@ check_log_ng.py -I -R -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/message
 
 ~~~sh
 check_log_ng.py -I -R -E 2764800 -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages*'
+~~~
+
+### 出力の抑制
+
+メッセージを抑制することで出力サイズを削減したいときには、`-H/--output-header` あるいは `-q/--quiet` オプションを使います。
+
+#### 抑制しない例
+
+~~~sh
+check_log_ng.py -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+Outout:
+
+~~~
+WARNING: Found 1 lines (limit=1/0): Jul 11 06:44:22 hostname app: ERROR Unable to access to 192.0.2.1 at /var/log/messages
+~~~
+
+#### `-H/--output-header` を使う例
+
+~~~sh
+check_log_ng.py -p 'ERROR' -H -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+Outout:
+
+~~~
+WARNING: Found 1 lines (limit=1/0, HEADER): Jul 11 06:44:22 hostname app:  at /var/log/messages
+~~~
+
+#### `-q/--quiet` を使う例
+
+~~~sh
+check_log_ng.py -p 'ERROR' -Q -S /var/spool/check_log_ng -l '/var/log/messages'
+~~~
+
+Outout:
+
+~~~
+WARNING: Found 1 lines (limit=1/0, QUIET): at /var/log/messages
+~~~
+
+### ドライラン
+
+ドライランを行いたいときには、`--dry-run` オプションを追加します。
+シークファイルは更新されなくなり、キャッシュファイルは使われなくなります。
+ログフォーマットの指定が正しくないときには、エラーが出力されるようになります。
+
+~~~sh
+check_log_ng.py --dry-run -p 'ERROR' -S /var/spool/check_log_ng -l '/var/log/messages'
 ~~~
 
 ## オプションの解説
