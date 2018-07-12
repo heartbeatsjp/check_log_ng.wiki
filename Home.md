@@ -452,6 +452,9 @@ A log file regular expression-based parser plugin for Nagios.
 optional arguments:
   -h, --help            show this help message and exit
   --version             show program's version number and exit
+  --dry-run             Do dry run. The seek files are not updated and cache
+                        file is not used. If log format is not correct, it
+                        prints an error message.
   -l <filename>, --logfile <filename>
                         The file names of log files to be scanned. The
                         metacharacters * and ? are available. To set multiple
@@ -459,10 +462,11 @@ optional arguments:
                         --scantime.
   -F <format>, --format <format>
                         Regular expression for log format. It requires two
-                        groups in format of '^(TIMESTAMP and TAG)(.*)$'. Also,
-                        it may use %%, %Y, %y, %a, %b, %m, %d, %e, %H, %M, %S,
-                        %F and %T of strftime(3). (default: regular expression
-                        for syslog.
+                        groups in format of '^(HEADER)(.*)$'. HEADER includes
+                        TIMESTAMP, HOSTNAME, TAG and so on. Also, it may use
+                        %%, %Y, %y, %a, %b, %m, %d, %e, %H, %M, %S, %F and %T
+                        of strftime(3). (default: regular expression for
+                        syslog.
   -s <filename>, --seekfile <filename>
                         Deprecated. Use -S option instead. The file name of
                         the file to store the seek position of the last scan.
@@ -524,7 +528,8 @@ optional arguments:
                         deleted with -R option. (default: 691200)
   -R, --remove-seekfile
                         Remove expired seek files. See also --expiration.
-  -M, --multiline       Treat multiple lines outputed at once as one message.
+  -M, --multiline       Treat multiple lines outputted at once as one message.
+                        If the log format is not syslog, set --format option.
                         See also --format.
   --cachetime <seconds>
                         The period to cache the result. To disable this cache
@@ -532,6 +537,11 @@ optional arguments:
   --lock-timeout <seconds>
                         The period to wait for if another process is running.
                         If timeout occurs, UNKNOWN is returned. (default: 3)
+  -H, --output-header   HEADER mode: Suppress the output of the message on
+                        matched lines. Only HEADER(TIMESTAMP, HOSTNAME, TAG
+                        etc) is outputted. If the log format is not syslog,
+                        set --format option. See also --format.
+  -q, --quiet           QUIET mode: Suppress the output of matched lines.
 ```
 
 ## 修正履歴
